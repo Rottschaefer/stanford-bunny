@@ -1,0 +1,213 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\geometry{top=1.9cm, bottom=1.9cm, left=2.1cm, right=2.1cm}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage{listings}
+\lstdefinelanguage{JavaScript}{
+  keywords={const, let, var, function, return, if, else, true, false, new, async, await, for, fn},
+  keywordstyle=\color{blue}\bfseries,
+  ndkeywords={class, export, boolean, throw, implements, import, this, vec3f, vec4f, u32},
+  ndkeywordstyle=\color{purple}\bfseries,
+  sensitive=true,
+  comment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{teal}
+}
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{blue}\bfseries,
+    commentstyle=\color{gray}\itshape,
+    stringstyle=\color{teal},
+    backgroundcolor=\color{black!3},
+    frame=single,
+    rulecolor=\color{black!15},
+    breaklines=true,
+    breakatwhitespace=true,
+    tabsize=2,
+    showstringspaces=false
+}
+
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!75!black,
+    urlcolor=blue!75!black,
+    pdfauthor={Felipe Cabral Liporage, Eduardo Rottschaefer Oliveira, Allan Vignoli dos Santos},
+    pdftitle={Relatório Técnico: Cena 3D Interativa em WebGPU (Stanford Bunny, Mesa Implícita e Chão Texturizado)}
+}
+
+\title{
+    \vspace{-1.2cm}
+    \textbf{Universidade Federal Fluminense --- IC/UFF} \\
+    \large Computação Gráfica --- Prof. Marcos Lage \\[0.35cm]
+    \Large \textbf{Relatório Técnico: Cena 3D Interativa em WebGPU \\ (Stanford Bunny, Mesa Implícita e Chão Texturizado)}
+}
+
+\author{
+    \small\textbf{Felipe Cabral Liporage} \quad
+    \small\textbf{Eduardo Rottschaefer Oliveira} \quad
+    \small\textbf{Allan Vignoli dos Santos}
+}
+
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\vspace{-0.35cm}
+\begin{center}
+    \small \textbf{Código-fonte:} \url{https://github.com/Rottschaefer/stanford-bunny}
+\end{center}
+\vspace{-0.2cm}
+\hrule
+\vspace{0.25cm}
+
+\section{Introdução e Execução}
+
+O trabalho consiste em uma cena 3D interativa feita em \textbf{WebGPU} puro com shaders em \textbf{WGSL}, sem bibliotecas externas de renderização. A cena reúne três elementos sobre um fundo cinza escuro sólido: um chão plano texturizado em $y = 0$, uma mesa azul gerada por \textit{Marching Cubes} ($y \in [0,\, 1.6]$) e o modelo \textit{Stanford Bunny} (\texttt{bun\_zipper.ply}) apoiado no topo da mesa ($y = 1.6$).
+
+O código segue a organização dos exemplos vistos em sala (\texttt{lib/webgpu.js} e \texttt{lib/utils.js}), separando o projeto em módulos de pipeline/câmera/iluminação (\texttt{core/}), carregamento e estrutura \textit{Half-Edge} do coelho (\texttt{bunny/}) e modelagem da mesa e do chão (\texttt{environment/}). Toda a geração de geometrias pesadas (\textit{parser} do \texttt{.ply}, construção da \textit{Half-Edge} e extração do \textit{Marching Cubes}) acontece uma única vez na inicialização (\texttt{Scene.init()}), mantendo o loop de desenho leve via \texttt{requestAnimationFrame}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.52\textwidth]{img/cena_geral.png}
+    \caption{Visão geral da cena renderizada em WebGPU: chão texturizado (\texttt{Tiles074}), mesa implícita azul e \textit{Stanford Bunny} apoiado em $y = 1.6$.}
+    \label{fig:geral}
+\end{figure}
+
+\begin{center}
+\begin{tikzpicture}[node distance=0.55cm and 0.5cm, auto, >=Latex]
+    \node [draw, rectangle, rounded corners, fill=orange!12, text width=3.5cm, minimum height=1.2cm, text centered] (floor)
+        {\footnotesize \textbf{Chão (\texttt{floor.js})} \\ 2 triângulos + \texttt{Tiles074}};
+    \node [draw, rectangle, rounded corners, fill=blue!10, text width=4.0cm, minimum height=1.2cm, text centered, right=of floor] (table)
+        {\footnotesize \textbf{Mesa (\texttt{implicit-table.js})} \\ \textit{Marching Cubes} ($F = 0$)};
+    \node [draw, rectangle, rounded corners, fill=green!10, text width=3.5cm, minimum height=1.2cm, text centered, right=of table] (bunny)
+        {\footnotesize \textbf{Bunny (\texttt{bunny.js})} \\ \texttt{.ply} + \textit{Half-Edge}};
+    \node [draw, rectangle, rounded corners, fill=black!5, text width=12.4cm, minimum height=1.0cm, text centered, below=0.6cm of table] (pipe)
+        {\footnotesize \textbf{Pipeline Unificado WebGPU (\texttt{main.js} + \texttt{phong.vert.js} / \texttt{phong.frag.js})} \\ \texttt{depth24plus} $\cdot$ Câmera Perspectiva (\texttt{wheel}) $\cdot$ Phong por Fragmento (2 luzes fixas)};
+
+    \draw [->, thick] (floor.south) -- (floor.south |- pipe.north);
+    \draw [->, thick] (table.south) -- (pipe.north);
+    \draw [->, thick] (bunny.south) -- (bunny.south |- pipe.north);
+\end{tikzpicture}
+\end{center}
+
+\paragraph{Como executar:} basta abrir a pasta raiz do repositório no VS Code com a extensão \textbf{Live Server}, clicar com o botão direito em \texttt{main.html} e escolher \textit{Open with Live Server} em um navegador compatível com WebGPU (Chrome 113+ ou Edge). Os assets ficam em \texttt{assets/models/bun\_zipper.ply} e \texttt{assets/textures/Tiles074\_1K-JPG/}.
+
+\section{Composição da Cena e Chão Texturizado}
+
+Os três objetos compartilham o mesmo layout de vértices no pipeline (\texttt{position} \texttt{vec4f}, \texttt{normal} \texttt{vec4f} e \texttt{uv} \texttt{vec2f}) e são resumidos na Tabela~\ref{tab:objetos}.
+
+\begin{table}[htbp]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Objeto} & \textbf{Vértices} & \textbf{Triângulos} & \textbf{Faixa em $Y$} & \textbf{Aparência} & \textbf{$(k_a,\, k_d,\, k_s,\, n)$} \\
+\midrule
+Chão (\texttt{floor}) & $4$ & $2$ & $y = 0.0$ & Textura \texttt{Tiles074} & $(0.30,\, 0.85,\, 0.06,\, 16)$ \\
+Mesa (\texttt{table}) & $349\,104$ & $116\,368$ & $[0.0,\, 1.6]$ & Azul $(0.27, 0.50, 0.96)$ & $(0.42,\, 0.85,\, 0.24,\, 36)$ \\
+Bunny (\texttt{bunny}) & $35\,947$ & $69\,451$ & $[1.6,\, 2.7]$ & Marfim $(0.97, 0.93, 0.85)$ & $(0.45,\, 0.85,\, 0.16,\, 28)$ \\
+\bottomrule
+\end{tabular}
+\caption{Resumo geométrico e de material dos objetos da cena.}
+\label{tab:objetos}
+\end{table}
+
+O chão (\texttt{environment/floor.js}) é um plano quadrado em $y = 0$ com extensão $[-12, 12]$ em $X$ e $Z$, formado por dois triângulos em orientação anti-horária (normal fixa $[0, 1, 0, 0]$). Para repetir o padrão de ladrilhos sem distorção, as coordenadas UV vão de $0$ até $6$ nos dois eixos e o \texttt{GPUSampler} usa modo \texttt{'repeat'} em $U$ e $V$ com filtragem linear. A imagem \texttt{Tiles074\_1K-JPG\_Color.jpg} (ambientCG) é carregada via \texttt{createTextureFromImage} e amostrada no fragment shader como cor difusa do piso. Nos objetos de cor sólida (mesa e Bunny), o renderizador vincula uma textura branca $1 \times 1$ de fallback no \texttt{@group(2)} e seleciona a cor base via \texttt{mix()} no shader.
+
+\section{Mesa Implícita e \textit{Marching Cubes}}
+
+A mesa azul é definida pela superfície implícita:
+\begin{equation}
+    F(x, y, z) = \max\!\left(x^2 + z^2 - 0.36 - 2.5(y - 0.8)^2,\; -y,\; y - 1.6\right) = 0
+\end{equation}
+com interior em $F(x, y, z) < 0$. O primeiro termo forma um hiperboloide de uma folha com cintura de raio $r = 0.6$ em $y = 0.8$, enquanto $-y$ e $y - 1.6$ recortam a base plana em $y = 0$ e o tampo circular plano em $y = 1.6$ (ambos com raio $r = \sqrt{0.36 + 2.5 \cdot 0.8^2} = 1.4$).
+
+O algoritmo \textit{Marching Cubes} foi implementado do zero nos arquivos \texttt{marching-cubes.js} e \texttt{marching-cubes-tables.js} (pasta \texttt{environment/}), com as tabelas canônicas de 256 configurações (\texttt{EDGE\_TABLE} e \texttt{TRI\_TABLE}):
+\begin{itemize}\setlength\itemsep{0em}
+    \item \textbf{Amostragem na grade:} o campo $F(x,y,z)$ é avaliado uma única vez nos nós da grade regular sobre o domínio $[-1.6, 1.6] \times [-0.2, 1.8] \times [-1.6, 1.6]$.
+    \item \textbf{Interpolação nas arestas:} em cada célula com mudança de sinal, o índice de 8 bits (\texttt{cubeIndex}) indica quais das 12 arestas cruzam $F = 0$. Em cada aresta ativa $(p_A, v_A)$--$(p_B, v_B)$, o vértice é obtido por interpolação linear $p = p_A + t(p_B - p_A)$ com $t = -v_A / (v_B - v_A)$.
+    \item \textbf{Cálculo de normais:} como $F < 0$ é o interior e $F > 0$ o exterior, o gradiente $\nabla F$ aponta para fora da mesa. Na inicialização, estimamos a normal unitária de cada vértice por diferenças finitas centrais $\nabla F / \|\nabla F\|$ com passo $\varepsilon = 0.5 \cdot \min(\Delta x, \Delta y, \Delta z)$, garantindo sombreamento contínuo na curvatura hiperbólica.
+\end{itemize}
+
+\paragraph{Justificativa da resolução da grade:} adotamos a grade regular de \textbf{$128 \times 97 \times 128$ células}, com passos $\Delta x = \Delta z = 0.025$ e $\Delta y \approx 0.0206$, gerando $116\,368$ triângulos em cerca de $313\,\text{ms}$ no \texttt{init()}. Escolher $n_y = 97$ (ímpar) evita que um plano da grade coincida exatamente com $y = 0$ ou $y = 1.6$, prevenindo vértices degenerados em $F = 0$; ao mesmo tempo, como $-y$ e $y - 1.6$ são funções lineares, a interpolação linear posiciona a base exatamente em $y = 0.0000$ e o tampo em $y = 1.6000$. Resoluções menores ($64$ ou $80$) deixavam a borda circular serrilhada, enquanto resoluções muito maiores aumentavam o custo de inicialização sem ganho visual relevante.
+
+\section{Stanford Bunny e Estrutura \textit{Half-Edge}}
+
+O arquivo \texttt{bun\_zipper.ply} é lido em texto ASCII por \texttt{bunny/ply-loader.js}, que extrai os $35\,947$ vértices e $69\,451$ triângulos. A partir desses dados, implementamos uma estrutura \textit{Half-Edge} própria em \texttt{bunny/half-edge.js} com as classes \texttt{Vertex}, \texttt{HalfEdge}, \texttt{Face} e \texttt{HalfEdgeMesh}:
+\begin{itemize}\setlength\itemsep{0em}
+    \item Cada triângulo cria três semi-arestas ligadas em ciclo por \texttt{next} e \texttt{prev}, cada uma apontando para seu vértice de origem (\texttt{vertex}) e sua face (\texttt{face}).
+    \item Em \texttt{linkOpposites()}, um \texttt{Map} indexado pelo par orientado $(u, v)$ conecta pares de semi-arestas gêmeas $(u \to v)$ e $(v \to u)$ via ponteiro \texttt{opposite} em tempo $O(E)$. Semi-arestas sem par permanecem com \texttt{opposite = null} --- no \texttt{bun\_zipper.ply}, são exatamente $223$ semi-arestas de bordo nas aberturas da base do modelo.
+    \item \textbf{Travessia com tratamento de bordos:} em \texttt{computeVertexNormals()}, a normal de cada vértice usa exclusivamente as faces retornadas por \texttt{getIncidentFaces(v)}. A partir de \texttt{v.he}, giramos no sentido anti-horário via \texttt{curr = curr.prev.opposite} até fechar o ciclo (vértice interior) ou atingir um bordo (\texttt{null}). Quando o vértice está no bordo, fazemos uma segunda varredura no sentido horário a partir de \texttt{v.he} usando \texttt{curr = curr.opposite.next} até a outra extremidade do bordo, com um \texttt{Set} de semi-arestas visitadas para evitar repetições ou loops.
+\end{itemize}
+
+Para cada vértice, somamos as normais geométricas $(p_1 - p_0) \times (p_2 - p_0)$ das faces incidentes e normalizamos o vetor resultante. Em seguida, \texttt{createBunnyModelMatrix()} (\texttt{bunny/bunny.js}) calcula a \textit{bounding box} apenas sobre os vértices referenciados pelas faces (ignorando $1\,113$ vértices isolados do escaneamento) e compõe a matriz de modelo:
+\begin{equation}
+    \mathbf{M}_{\text{bunny}} = \mathbf{T}(0,\, 1.6,\, 0) \cdot \mathbf{S}(s,\, s,\, s) \cdot \mathbf{T}(-c_x,\, -y_{\min},\, -c_z)
+\end{equation}
+com $s = 1.1 / (y_{\max} - y_{\min})$, deixando o Bunny centralizado em $(0, 0)$ no plano $XZ$ e com a base apoiada exatamente em $y = 1.6$, sem flutuar nem atravessar a mesa.
+
+\section{Iluminação de Phong por Fragmento}
+
+A iluminação é calculada por fragmento em \texttt{core/shaders/phong.frag.js} com \textbf{duas fontes de luz pontuais fixas no espaço do mundo} (\texttt{core/lighting.js}): uma luz principal à frente-esquerda em $(-3.2,\ 5.0,\ 4.2)$ e uma luz de preenchimento à direita em $(4.5,\ 1.4,\ 2.8)$. Como suas coordenadas ficam fixas no espaço do mundo no \texttt{SceneUniforms} (\texttt{@group(0)}), elas não se movem com a câmera.
+
+No vertex shader (\texttt{phong.vert.js}), as posições vão para o mundo por $\mathbf{M}$ e as normais são transformadas pela matriz normal $\mathbf{N}_M = (\mathbf{M}^{-1})^T$, calculada na CPU via \texttt{createNormalMat4(model)} de \texttt{lib/utils.js}. No fragment shader, a normal interpolada é renormalizada e aplicamos o modelo de Phong (ambiente, difusa e especular) para as duas luzes:
+\begin{lstlisting}[language=JavaScript]
+let N = normalize(worldNormal);
+let V = normalize(scene.cameraPosition.xyz - worldPosition);
+var litColor = ka * scene.ambientLight.a * scene.ambientLight.rgb * diffuseAlbedo;
+for (var i : u32 = 0u; i < 2u; i = i + 1u) {
+  let light = scene.lights[i];
+  let L = normalize(light.position.xyz - worldPosition);
+  let nDotL = max(0.0, dot(N, L));
+  let R = reflect(-L, N);
+  let spec = select(0.0, pow(max(0.0, dot(R, V)), shininess), nDotL > 0.0);
+  litColor += kd * nDotL * light.diffuse.a * light.diffuse.rgb * diffuseAlbedo
+            + ks * spec * light.specular.a * light.specular.rgb;
+}
+\end{lstlisting}
+Não há sombras projetadas, reflexões ou iluminação global; tanto a mesa quanto o Bunny usam valores discretos de $k_s$ ($0.24$ e $0.16$) para realçar a curvatura sem excesso de brilho.
+
+\section{Câmera Perspectiva, Profundidade e Capturas}
+
+A câmera (\texttt{core/camera.js}) usa projeção perspectiva com \texttt{createPerspectiveMat4(Math.PI/4, 1024/768, 0.1, 60)} (profundidade WebGPU em $[0, 1]$) e teste de profundidade ativo (\texttt{depth24plus}, \texttt{depthCompare: 'less'}). A matriz de visão chama \texttt{createLookAtMat4(eye, target, up, true)} apontando sempre para o centro da cena \texttt{target} $= [0,\ 1.15,\ 0]$. A posição \texttt{eye} é calculada em coordenadas esféricas $(r, \theta, \phi)$: a roda do mouse (\texttt{wheel}) ajusta a distância $r \in [2.0,\, 15.0]$ de forma suave, e o arraste com o botão esquerdo permite orbitar ao redor do centro para inspecionar a cena sob múltiplos ângulos.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{img/closeup_bunny.png}
+        \caption{Aproximação (\textit{zoom} via \texttt{wheel}): Bunny apoiado em $y = 1.6$ com sombreamento suave da \textit{Half-Edge}.}
+        \label{fig:closeup}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{img/angulo_oposto.png}
+        \caption{Ângulo oposto: as duas luzes pontuais permanecem fixas no mundo enquanto a câmera orbita.}
+        \label{fig:oposto}
+    \end{minipage}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.54\textwidth]{img/visao_ampla.png}
+    \caption{Visão afastada (\texttt{wheel}): evidencia a perspectiva e a repetição da textura \texttt{Tiles074} no chão em $y = 0$.}
+    \label{fig:ampla}
+\end{figure}
+
+\end{document}
