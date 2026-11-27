@@ -75,6 +75,8 @@ export class HalfEdgeMesh {
         this.halfEdges = [];
         /** @type {Face[]} */
         this.faces = [];
+        /** @type {number} Quantidade de semi-arestas de bordo (`opposite === null`). */
+        this.boundaryEdgeCount = 0;
     }
 
     /**
@@ -85,14 +87,51 @@ export class HalfEdgeMesh {
      * @param {Uint32Array|number[]} indices  - Índices triangulares `[i0, i1, i2, ...]`.
      */
     build(coords, indices) {
-        // TODO (Integrante B):
-        // 1. Instanciar `Vertex` para cada quádrupla `(x, y, z, 1)` em `coords`.
-        // 2. Para cada tripla `(i0, i1, i2)` em `indices`, criar `he0, he1, he2` e `Face`,
-        //    encadeando `next` e `prev`.
-        // 3. Chamar `this.linkOpposites()`, `this.assignVertexHalfEdges()` e `this.computeVertexNormals()`.
-        void coords;
-        void indices;
-        throw new Error('Not implemented (Integrante B): HalfEdgeMesh.build');
+        const vertexCount = coords.length / 4;
+        const faceCount = indices.length / 3;
+
+        this.vertices = new Array(vertexCount);
+        this.faces = new Array(faceCount);
+        this.halfEdges = new Array(faceCount * 3);
+
+        for (let vid = 0; vid < vertexCount; vid++) {
+            const base = vid * 4;
+            this.vertices[vid] = new Vertex(vid, coords[base], coords[base + 1], coords[base + 2]);
+        }
+
+        for (let fid = 0; fid < faceCount; fid++) {
+            const iBase = fid * 3;
+            const v0 = this.vertices[indices[iBase]];
+            const v1 = this.vertices[indices[iBase + 1]];
+            const v2 = this.vertices[indices[iBase + 2]];
+
+            const he0 = new HalfEdge(v0);
+            const he1 = new HalfEdge(v1);
+            const he2 = new HalfEdge(v2);
+
+            const face = new Face(fid, he0);
+
+            he0.face = face;
+            he1.face = face;
+            he2.face = face;
+
+            he0.next = he1;
+            he1.next = he2;
+            he2.next = he0;
+
+            he0.prev = he2;
+            he1.prev = he0;
+            he2.prev = he1;
+
+            this.faces[fid] = face;
+            this.halfEdges[iBase] = he0;
+            this.halfEdges[iBase + 1] = he1;
+            this.halfEdges[iBase + 2] = he2;
+        }
+
+        this.linkOpposites();
+        this.assignVertexHalfEdges();
+        this.computeVertexNormals();
     }
 
     /**
@@ -100,44 +139,163 @@ export class HalfEdgeMesh {
      * Semi-arestas sem par permanecem com `opposite = null` (arestas de bordo).
      */
     linkOpposites() {
-        // TODO (Integrante B): Associar `he.opposite` usando chave direcionada `${u},${v}` vs `${v},${u}`.
-        throw new Error('Not implemented (Integrante B): HalfEdgeMesh.linkOpposites');
+        const stride = this.vertices.length;
+        /** @type {Map<number, HalfEdge>} */
+        const edgeMap = new Map();
+
+        for (let i = 0; i < this.halfEdges.length; i++) {
+            const he = this.halfEdges[i];
+            const u = he.vertex.id;
+            const v = he.next.vertex.id;
+
+            const reverseKey = v * stride + u;
+            const twin = edgeMap.get(reverseKey);
+
+            if (twin !== undefined) {
+                twin.opposite = he;
+                he.opposite = twin;
+                edgeMap.delete(reverseKey);
+            } else {
+                const forwardKey = u * stride + v;
+                edgeMap.set(forwardKey, he);
+            }
+        }
+
+        this.boundaryEdgeCount = edgeMap.size;
     }
 
     /**
      * Define `v.he` para cada vértice `v`, priorizando uma semi-aresta de saída na fronteira
-     * (por exemplo, onde `he.prev.opposite === null` ou `he.opposite === null`) para facilitar
-     * a travessia completa do leque em vértices de bordo.
+     * (`he.opposite === null`) para facilitar a travessia do leque em vértices de bordo.
      */
     assignVertexHalfEdges() {
-        // TODO (Integrante B): Atribuir `v.he` tratando prioridade para vértices de bordo.
-        throw new Error('Not implemented (Integrante B): HalfEdgeMesh.assignVertexHalfEdges');
+        for (let i = 0; i < this.halfEdges.length; i++) {
+            const he = this.halfEdges[i];
+            const v = he.vertex;
+
+            if (v.he === null || he.opposite === null) {
+                v.he = he;
+            }
+        }
     }
 
     /**
      * Retorna todas as faces incidentes ao vértice `vertex` percorrendo **exclusivamente**
      * os ponteiros da estrutura Half-Edge e tratando aberturas/bordos (`opposite === null`):
-     * - Em um vértice interior, o giro `curr = curr.opposite.next` (ou `curr.prev.opposite`) fecha um ciclo.
-     * - Em um vértice de bordo, ao atingir `opposite === null` em um sentido, percorre-se também o sentido
-     *   inverso a partir de `vertex.he` (usando um `Set` de segurança contra vértices não-variedade).
+     *
+     * 1. A partir de `start = vertex.he` (com origem em `vertex`), percorre no sentido anti-horário
+     *    via `curr = curr.prev.opposite` (onde `curr.prev` entra em `vertex` e sua oposta sai de `vertex`)
+     *    até fechar o ciclo em `start` (vértice interior) ou atingir um bordo (`curr.prev.opposite === null`).
+     * 2. Caso tenha atingido um bordo no passo 1, percorre também o sentido horário a partir de `start`
+     *    via `curr = curr.opposite.next` até atingir o outro bordo (`curr.opposite === null`), garantindo
+     *    que nenhuma face incidente seja omitida mesmo que `vertex.he` não esteja exatamente na extremidade.
      *
      * @param {Vertex} vertex
      * @returns {Face[]} Lista sem repetição das faces incidentes a `vertex`.
      */
     getIncidentFaces(vertex) {
-        // TODO (Integrante B): Implementar travessia bidirecional na estrela do vértice via Half-Edge.
-        void vertex;
-        throw new Error('Not implemented (Integrante B): HalfEdgeMesh.getIncidentFaces');
+        if (vertex.he === null) {
+            return [];
+        }
+
+        /** @type {Face[]} */
+        const incidentFaces = [];
+        /** @type {Set<HalfEdge>} */
+        const visitedEdges = new Set();
+
+        const start = vertex.he;
+        let curr = start;
+        let closedLoop = false;
+
+        // Sentido 1 (CCW em torno do vértice): he -> he.prev.opposite
+        while (curr !== null && !visitedEdges.has(curr)) {
+            visitedEdges.add(curr);
+            if (curr.face !== null) {
+                incidentFaces.push(curr.face);
+            }
+
+            const nextOut = curr.prev.opposite;
+            if (nextOut === start) {
+                closedLoop = true;
+                break;
+            }
+            curr = nextOut;
+        }
+
+        // Sentido 2 (CW em torno do vértice): só é necessário quando encontramos um bordo.
+        if (!closedLoop && start.opposite !== null) {
+            curr = start.opposite.next;
+            while (curr !== null && !visitedEdges.has(curr)) {
+                visitedEdges.add(curr);
+                if (curr.face !== null) {
+                    incidentFaces.push(curr.face);
+                }
+
+                if (curr.opposite === null) {
+                    break;
+                }
+                curr = curr.opposite.next;
+            }
+        }
+
+        return incidentFaces;
     }
 
     /**
      * Para cada vértice da malha (ignorando vértices isolados sem faces, onde `v.he === null`),
      * obtém suas faces incidentes via `getIncidentFaces(v)`, acumula as normais geométricas
-     * `(v1 - v0) × (v2 - v0)` e normaliza o vetor resultante em `v.normal = [nx, ny, nz, 0]`.
+     * ponderadas pela área `(v1 - v0) × (v2 - v0)` e normaliza o vetor resultante em `v.normal`.
      */
     computeVertexNormals() {
-        // TODO (Integrante B): Calcular e normalizar `v.normal` usando `this.getIncidentFaces(v)`.
-        throw new Error('Not implemented (Integrante B): HalfEdgeMesh.computeVertexNormals');
+        for (let vid = 0; vid < this.vertices.length; vid++) {
+            const v = this.vertices[vid];
+            const incidentFaces = this.getIncidentFaces(v);
+
+            if (incidentFaces.length === 0) {
+                v.normal[0] = 0.0;
+                v.normal[1] = 1.0;
+                v.normal[2] = 0.0;
+                v.normal[3] = 0.0;
+                continue;
+            }
+
+            let nx = 0.0;
+            let ny = 0.0;
+            let nz = 0.0;
+
+            for (let f = 0; f < incidentFaces.length; f++) {
+                const he0 = incidentFaces[f].baseHe;
+                const p0 = he0.vertex.position;
+                const p1 = he0.next.vertex.position;
+                const p2 = he0.prev.vertex.position;
+
+                const e1x = p1[0] - p0[0];
+                const e1y = p1[1] - p0[1];
+                const e1z = p1[2] - p0[2];
+
+                const e2x = p2[0] - p0[0];
+                const e2y = p2[1] - p0[1];
+                const e2z = p2[2] - p0[2];
+
+                // Produto vetorial (p1 - p0) x (p2 - p0): magnitude = 2 * área do triângulo.
+                nx += e1y * e2z - e1z * e2y;
+                ny += e1z * e2x - e1x * e2z;
+                nz += e1x * e2y - e1y * e2x;
+            }
+
+            const length = Math.hypot(nx, ny, nz);
+            if (length > 1e-12) {
+                v.normal[0] = nx / length;
+                v.normal[1] = ny / length;
+                v.normal[2] = nz / length;
+                v.normal[3] = 0.0;
+            } else {
+                v.normal[0] = 0.0;
+                v.normal[1] = 1.0;
+                v.normal[2] = 0.0;
+                v.normal[3] = 0.0;
+            }
+        }
     }
 
     /**
@@ -146,7 +304,39 @@ export class HalfEdgeMesh {
      * @returns {import('../contracts.js').GeometryData}
      */
     toGeometryData() {
-        // TODO (Integrante B): Montar e retornar `{ positions, normals, uvs: null, indices, vertexCount }`.
-        throw new Error('Not implemented (Integrante B): HalfEdgeMesh.toGeometryData');
+        const vertexCount = this.vertices.length;
+        const positions = new Float32Array(vertexCount * 4);
+        const normals = new Float32Array(vertexCount * 4);
+        const indices = new Uint32Array(this.faces.length * 3);
+
+        for (let vid = 0; vid < vertexCount; vid++) {
+            const v = this.vertices[vid];
+            const base = vid * 4;
+            positions[base] = v.position[0];
+            positions[base + 1] = v.position[1];
+            positions[base + 2] = v.position[2];
+            positions[base + 3] = 1.0;
+
+            normals[base] = v.normal[0];
+            normals[base + 1] = v.normal[1];
+            normals[base + 2] = v.normal[2];
+            normals[base + 3] = 0.0;
+        }
+
+        for (let fid = 0; fid < this.faces.length; fid++) {
+            const he0 = this.faces[fid].baseHe;
+            const iBase = fid * 3;
+            indices[iBase] = he0.vertex.id;
+            indices[iBase + 1] = he0.next.vertex.id;
+            indices[iBase + 2] = he0.prev.vertex.id;
+        }
+
+        return {
+            positions,
+            normals,
+            uvs: null,
+            indices,
+            vertexCount,
+        };
     }
 }
