@@ -19,20 +19,53 @@ const DEFAULT_TILES_COLOR_URL = new URL(
  * e coordenadas UV escaladas por `uvRepeat` para repetição de ladrilhos.
  *
  * @param {Object} [options]
- * @param {number} [options.halfExtent=6.0] - Metade da largura/profundidade do piso em X e Z.
- * @param {number} [options.uvRepeat=6.0]   - Quantidade de repetições da textura ao longo de cada eixo.
+ * @param {number} [options.halfExtent=12.0] - Metade da largura/profundidade do piso em X e Z.
+ * @param {number} [options.uvRepeat=6.0]    - Quantidade de repetições da textura ao longo de cada eixo.
  * @returns {import('../contracts.js').GeometryData}
  */
 export function createFloorGeometry(options = {}) {
-    const { halfExtent = 6.0, uvRepeat = 6.0 } = options;
+    const { halfExtent = 12.0, uvRepeat = 6.0 } = options;
+    const y = SCENE_CONSTANTS.FLOOR_Y;
 
-    // TODO (Integrante C):
-    // Construir vértices em `y = SCENE_CONSTANTS.FLOOR_Y` (`0.0`), normais `[0, 1, 0, 0]`,
-    // coordenadas `uvs` em `[0, uvRepeat]` e `indices` (`Uint32Array`) em ordem CCW visto de +Y.
-    void halfExtent;
-    void uvRepeat;
-    void SCENE_CONSTANTS;
-    throw new Error('Not implemented (Integrante C): createFloorGeometry');
+    // 4 vértices do plano horizontal y = 0:
+    // v0: (-h, 0, +h) frente-esquerda
+    // v1: (+h, 0, +h) frente-direita
+    // v2: (+h, 0, -h) fundo-direita
+    // v3: (-h, 0, -h) fundo-esquerda
+    // Visto de +Y: (v0, v1, v2) e (v0, v2, v3) possuem orientação CCW com normal (0, 1, 0).
+    const positions = new Float32Array([
+        -halfExtent, y,  halfExtent, 1.0,
+         halfExtent, y,  halfExtent, 1.0,
+         halfExtent, y, -halfExtent, 1.0,
+        -halfExtent, y, -halfExtent, 1.0,
+    ]);
+
+    const normals = new Float32Array([
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+        0.0, 1.0, 0.0, 0.0,
+    ]);
+
+    const uvs = new Float32Array([
+        0.0,      uvRepeat,
+        uvRepeat, uvRepeat,
+        uvRepeat, 0.0,
+        0.0,      0.0,
+    ]);
+
+    const indices = new Uint32Array([
+        0, 1, 2,
+        0, 2, 3,
+    ]);
+
+    return {
+        positions,
+        normals,
+        uvs,
+        indices,
+        vertexCount: 4,
+    };
 }
 
 /**
@@ -45,14 +78,32 @@ export function createFloorGeometry(options = {}) {
  * @returns {Promise<{ texture: GPUTexture, sampler: GPUSampler, textureBindGroup: GPUBindGroup|null }>}
  */
 export async function loadFloorTilesMaterialResources(gpu, program = null, textureUrl = DEFAULT_TILES_COLOR_URL) {
-    // TODO (Integrante C):
-    // 1. Carregar imagem via `await gpu.createTextureFromImage(textureUrl)` tratando erro amigável se o asset faltar.
-    // 2. Criar sampler via `gpu.createSampler({ addressModeU: 'repeat', addressModeV: 'repeat', magFilter: 'linear', minFilter: 'linear' })`.
-    // 3. Se `program` não for nulo, criar `gpu.createBindGroup(program, [{ binding: 0, resource: sampler }, { binding: 1, resource: texture.createView() }], 2)`.
-    void gpu;
-    void program;
-    void textureUrl;
-    throw new Error('Not implemented (Integrante C): loadFloorTilesMaterialResources');
+    let texture;
+    try {
+        texture = await gpu.createTextureFromImage(textureUrl);
+    } catch (error) {
+        throw new Error(
+            `Não foi possível carregar a textura do chão "${textureUrl}". `
+            + 'Verifique se Tiles074_1K-JPG_Color.jpg está em assets/textures/Tiles074_1K-JPG/. '
+            + `Detalhe: ${error.message}`,
+        );
+    }
+
+    const sampler = gpu.createSampler({
+        addressModeU: 'repeat',
+        addressModeV: 'repeat',
+        magFilter: 'linear',
+        minFilter: 'linear',
+    });
+
+    const textureBindGroup = program
+        ? gpu.createBindGroup(program, [
+            { binding: 0, resource: sampler },
+            { binding: 1, resource: texture.createView() },
+        ], 2)
+        : null;
+
+    return { texture, sampler, textureBindGroup };
 }
 
 /**
@@ -61,7 +112,7 @@ export async function loadFloorTilesMaterialResources(gpu, program = null, textu
  * @param {any} gpu
  * @param {GPURenderPipeline|null} [program=null]
  * @param {Object} [options]
- * @param {number} [options.halfExtent=6.0]
+ * @param {number} [options.halfExtent=12.0]
  * @param {number} [options.uvRepeat=6.0]
  * @param {URL|string} [options.textureUrl=DEFAULT_TILES_COLOR_URL]
  * @returns {Promise<import('../contracts.js').SceneObjectDescriptor>}
@@ -80,9 +131,9 @@ export async function createFloorObject(gpu, program = null, options = {}) {
         modelMatrix: createIdentityMat4(),
         material: {
             baseColor: [1.0, 1.0, 1.0, 1.0],
-            ka: 0.25,
+            ka: 0.30,
             kd: 0.85,
-            ks: 0.08,
+            ks: 0.06,
             shininess: 16.0,
             useTexture: true,
             texture,
