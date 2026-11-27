@@ -44,17 +44,12 @@ fn main(
   @location(1) normal   : vec4f,
   @location(2) uv       : vec2f,
 ) -> VertexOutput {
-  // TODO (Integrante A):
-  // 1. Calcular worldPos = object.model * position.
-  // 2. Projetar em clip space: scene.projection * scene.view * worldPos.
-  // 3. Transformar normal pela matriz normal (M^-1)^T: (object.normalMatrix * normal).xyz
-  //    (sem normalizar obrigatoriamente apenas no vértice — a normalização final ocorre no fragment shader).
-  // 4. Repassar coordenadas uv para o fragment shader.
   let worldPos = object.model * position;
 
   var output : VertexOutput;
   output.clipPosition  = scene.projection * scene.view * worldPos;
   output.worldPosition = worldPos.xyz;
+  // Normal transformada pela matriz normal (M^-1)^T; interpolada e renormalizada no fragment shader.
   output.worldNormal   = (object.normalMatrix * normal).xyz;
   output.uv            = uv;
   return output;

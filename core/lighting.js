@@ -16,19 +16,20 @@ import { SCENE_UNIFORM_FLOATS, OBJECT_UNIFORM_FLOATS } from '../contracts.js';
  */
 export function createDefaultSceneLighting() {
     return {
-        ambient: [1.0, 1.0, 1.0, 0.22],
+        ambient: [1.0, 1.0, 1.0, 0.42],
         lights: [
             {
-                // Luz principal (key light) elevada à frente-esquerda
-                position: [-3.5, 4.5, 3.8, 1.0],
-                diffuse: [1.0, 0.98, 0.94, 0.70],
+                // Luz 1 (key light): fixa no mundo, elevada à frente-esquerda
+                position: [-3.2, 5.0, 4.2, 1.0],
+                diffuse: [1.0, 0.99, 0.96, 0.78],
                 specular: [1.0, 1.0, 1.0, 0.45],
             },
             {
-                // Luz de preenchimento (fill/rim light) fixa à direita-trás
-                position: [3.8, 3.2, -3.0, 1.0],
-                diffuse: [0.88, 0.93, 1.0, 0.45],
-                specular: [0.90, 0.95, 1.0, 0.30],
+                // Luz 2 (fill light): fixa no mundo, à direita em altura intermediária
+                // (ilumina suavemente a concavidade da cintura da mesa e o lado oposto do Bunny)
+                position: [4.5, 1.4, 2.8, 1.0],
+                diffuse: [0.94, 0.96, 1.0, 0.52],
+                specular: [0.95, 0.97, 1.0, 0.30],
             },
         ],
     };
@@ -57,13 +58,25 @@ export function packSceneUniforms(target, view, projection, eyePosition, lightin
         throw new RangeError(`SceneUniforms exige ${SCENE_UNIFORM_FLOATS} floats.`);
     }
 
-    // TODO (Integrante A): Copiar view, projection, [eyePosition, 1], ambient e lights[0..1]
-    // exatamente nos offsets documentados acima.
-    void view;
-    void projection;
-    void eyePosition;
-    void lighting;
-    throw new Error('Not implemented (Integrante A): packSceneUniforms');
+    target.set(view, 0);
+    target.set(projection, 16);
+    target[32] = eyePosition[0];
+    target[33] = eyePosition[1];
+    target[34] = eyePosition[2];
+    target[35] = 1.0;
+
+    target.set(lighting.ambient, 36);
+
+    const [light0, light1] = lighting.lights;
+    target.set(light0.position, 40);
+    target.set(light0.diffuse, 44);
+    target.set(light0.specular, 48);
+
+    target.set(light1.position, 52);
+    target.set(light1.diffuse, 56);
+    target.set(light1.specular, 60);
+
+    return target;
 }
 
 /**
@@ -89,8 +102,19 @@ export function packObjectUniforms(target, modelMatrix, material) {
 
     const normalMatrix = createNormalMat4(modelMatrix);
 
-    // TODO (Integrante A): Preencher `target` nos offsets 0, 16, 32, 36 e 40.
-    void normalMatrix;
-    void material;
-    throw new Error('Not implemented (Integrante A): packObjectUniforms');
+    target.set(modelMatrix, 0);
+    target.set(normalMatrix, 16);
+    target.set(material.baseColor, 32);
+
+    target[36] = material.ka;
+    target[37] = material.kd;
+    target[38] = material.ks;
+    target[39] = material.shininess;
+
+    target[40] = material.useTexture ? 1.0 : 0.0;
+    target[41] = 0.0;
+    target[42] = 0.0;
+    target[43] = 0.0;
+
+    return target;
 }
