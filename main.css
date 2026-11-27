@@ -1,0 +1,15 @@
+body {
+    margin: 0;
+    background-color: rgb(245, 245, 248);
+    font-family: sans-serif;
+}
+
+#glcanvas {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    width: 1024px;
+    height: 768px;
+    background-color: rgb(20, 25, 36);
+    touch-action: none;
+}
