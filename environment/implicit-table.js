@@ -21,21 +21,25 @@ export const TABLE_DOMAIN_BOUNDS = Object.freeze({
     minY: -0.2,
     maxY: 1.8,
     minZ: -1.6,
-    maxZ: 1.8 - 0.2, // 1.6
+    maxZ: 1.6,
 });
 
 /**
  * Resolução padrão `[nx, ny, nz]` da grade regular do Marching Cubes.
  *
- * Justificativa inicial para documentação no relatório:
- * - Com `[80, 64, 80]` no domínio `3.2 x 2.0 x 3.2`, temos passos `dx = dz = 0.04` e `dy = 0.03125`,
- *   capturando com suavidade a cintura mínima (`r = 0.6` em `y = 0.8`) e alinhando planos da grade
- *   exatamente em `y = 0.0` (`iy = 6` se ajustado a múltiplo exato, ex.: `ny = 80` -> `dy = 0.025`,
- *   onde `y = 0.0` cai exatamente em `iy = 8` e `y = 1.6` cai exatamente em `iy = 72`!).
+ * Justificativa técnica (para documentação no relatório):
+ * - Domínio: `3.2 x 2.0 x 3.2` (`[-1.6, 1.6] x [-0.2, 1.8] x [-1.6, 1.6]`).
+ * - Com `[128, 97, 128]`, os passos da grade são `dx = dz = 0.025` e `dy ≈ 0.0206`.
+ * - A escolha de `ny = 97` evita que planos da grade coincidam exatamente com as superfícies
+ *   de corte `y = 0` e `y = 1.6` (prevenindo degenerescências de vértices exatamente em `F = 0`),
+ *   enquanto a interpolação linear sobre as funções lineares `-y` e `y - 1.6` posiciona
+ *   a base exatamente em `y = 0.0000` e o tampo exatamente em `y = 1.6000`.
+ * - Produz contornos circulares nítidos no tampo e na base, curvatura hiperbólica suave na
+ *   cintura (`r = 0.6`) e inicialização executada uma única vez no `init()`.
  *
  * @type {Readonly<[number, number, number]>}
  */
-export const DEFAULT_TABLE_RESOLUTION = Object.freeze([80, 80, 80]);
+export const DEFAULT_TABLE_RESOLUTION = Object.freeze([128, 97, 128]);
 
 /**
  * Avalia a função implícita obrigatória da mesa:
@@ -73,11 +77,11 @@ export async function createTableObject(options = {}) {
         geometry,
         modelMatrix: createIdentityMat4(),
         material: {
-            // Azul sólido apoiado no chão (y=0..1.6) com brilho especular discreto
-            baseColor: [0.14, 0.38, 0.78, 1.0],
-            ka: 0.25,
-            kd: 0.80,
-            ks: 0.20,
+            // Azul sólido apoiado no chão (y=0..1.6, coerente com bunny.png) e especular discreto
+            baseColor: [0.27, 0.50, 0.96, 1.0],
+            ka: 0.42,
+            kd: 0.85,
+            ks: 0.24,
             shininess: 36.0,
             useTexture: false,
             texture: null,
