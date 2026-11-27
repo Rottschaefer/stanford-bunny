@@ -29,19 +29,26 @@ export class OrbitCamera {
      */
     constructor(options = {}) {
         this.target = options.target ?? [...SCENE_CONSTANTS.CAMERA_TARGET];
-        this.radius = options.radius ?? 5.5;
-        this.minRadius = options.minRadius ?? 2.2;
-        this.maxRadius = options.maxRadius ?? 14.0;
+        this.radius = options.radius ?? 5.2;
+        this.minRadius = options.minRadius ?? 2.0;
+        this.maxRadius = options.maxRadius ?? 15.0;
 
-        this.azimuth = options.azimuth ?? Math.PI * 0.25;
-        this.elevation = options.elevation ?? Math.PI * 0.16;
+        // Ângulo inicial em 3/4 elevado, semelhante à composição de referência (bunny.png).
+        this.azimuth = options.azimuth ?? 0.35;
+        this.elevation = options.elevation ?? 0.34;
+        this.minElevation = 0.06;
+        this.maxElevation = Math.PI * 0.48;
 
         this.fovy = options.fovy ?? Math.PI / 4;
         this.aspect = options.aspect ?? (1024 / 768);
         this.near = options.near ?? 0.1;
-        this.far = options.far ?? 50.0;
+        this.far = options.far ?? 60.0;
 
         this.up = [0, 1, 0];
+
+        this._dragging = false;
+        this._lastPointerX = 0;
+        this._lastPointerY = 0;
     }
 
     /**
@@ -51,13 +58,67 @@ export class OrbitCamera {
      * @param {HTMLCanvasElement} canvas
      */
     attachControls(canvas) {
-        // TODO (Integrante A):
-        // 1. Adicionar listener 'wheel' com `{ passive: false }`, chamando `event.preventDefault()`
-        //    e ajustando `this.radius` limitado a `[this.minRadius, this.maxRadius]`.
-        // 2. (Auxiliar p/ capturas do relatório) Adicionar arraste de ponteiro para variar
-        //    `this.azimuth` e `this.elevation` (limitando `elevation` para evitar gimbal flip e abaixo de y=0.05),
-        //    mantendo `this.target` sempre fixo no centro da cena.
-        void canvas;
+        if (!canvas) {
+            return;
+        }
+
+        // Controle obrigatório: roda do mouse aproxima/afasta a câmera mantendo o olhar no centro.
+        canvas.addEventListener('wheel', (event) => {
+            event.preventDefault();
+            const zoomFactor = Math.exp(event.deltaY * 0.0012);
+            this.setRadius(this.radius * zoomFactor);
+        }, { passive: false });
+
+        // Controle auxiliar: arraste com botão esquerdo orbita ao redor de `this.target`
+        // para facilitar inspeção da cena e captura de imagens sob múltiplos ângulos.
+        canvas.addEventListener('pointerdown', (event) => {
+            if (event.button !== 0) {
+                return;
+            }
+            this._dragging = true;
+            this._lastPointerX = event.clientX;
+            this._lastPointerY = event.clientY;
+            canvas.setPointerCapture?.(event.pointerId);
+        });
+
+        canvas.addEventListener('pointermove', (event) => {
+            if (!this._dragging) {
+                return;
+            }
+            const dx = event.clientX - this._lastPointerX;
+            const dy = event.clientY - this._lastPointerY;
+            this._lastPointerX = event.clientX;
+            this._lastPointerY = event.clientY;
+
+            const sensitivity = 0.006;
+            this.azimuth -= dx * sensitivity;
+            this.elevation = Math.max(
+                this.minElevation,
+                Math.min(this.maxElevation, this.elevation + dy * sensitivity),
+            );
+        });
+
+        const stopDragging = (event) => {
+            if (!this._dragging) {
+                return;
+            }
+            this._dragging = false;
+            if (canvas.hasPointerCapture?.(event.pointerId)) {
+                canvas.releasePointerCapture(event.pointerId);
+            }
+        };
+
+        canvas.addEventListener('pointerup', stopDragging);
+        canvas.addEventListener('pointercancel', stopDragging);
+    }
+
+    /**
+     * Atualiza o raio radial respeitando os limites `[minRadius, maxRadius]`.
+     *
+     * @param {number} radius
+     */
+    setRadius(radius) {
+        this.radius = Math.max(this.minRadius, Math.min(this.maxRadius, radius));
     }
 
     /**
@@ -67,8 +128,16 @@ export class OrbitCamera {
      * @returns {[number, number, number]}
      */
     getEyePosition() {
-        // TODO (Integrante A): Converter coordenadas esféricas relativas a `this.target` em [x, y, z].
-        throw new Error('Not implemented (Integrante A): OrbitCamera.getEyePosition');
+        const cosElev = Math.cos(this.elevation);
+        const sinElev = Math.sin(this.elevation);
+        const sinAzim = Math.sin(this.azimuth);
+        const cosAzim = Math.cos(this.azimuth);
+
+        const x = this.target[0] + this.radius * cosElev * sinAzim;
+        const y = Math.max(0.15, this.target[1] + this.radius * sinElev);
+        const z = this.target[2] + this.radius * cosElev * cosAzim;
+
+        return [x, y, z];
     }
 
     /**
