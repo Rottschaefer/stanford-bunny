@@ -30,7 +30,7 @@ import { createFloorObject } from './environment/floor.js';
  *
  * @typedef {Object} RenderableObject
  * @property {string} name
- * @property {ReturnType<import('../lib/webgpu.js').default>} [shape]
+ * @property {any} shape
  * @property {Float32Array} objectUniformData
  * @property {GPUBuffer} objectUniformBuffer
  * @property {GPUBindGroup} objectBindGroup
@@ -93,15 +93,33 @@ export class Scene {
             ],
         });
 
-        const aspect = this.gpu.canvas.clientWidth / this.gpu.canvas.clientHeight;
+        const width = this.gpu.canvas.clientWidth || 1024;
+        const height = this.gpu.canvas.clientHeight || 768;
         this.camera = new OrbitCamera({
             target: [...SCENE_CONSTANTS.CAMERA_TARGET],
-            aspect,
+            aspect: width / height,
         });
         this.camera.attachControls(this.gpu.canvas);
 
-        // TODO (Integrante A): Criar `this.sceneUniformBuffer` e `this.sceneBindGroup` (@group(0)),
-        // além de `this.defaultTextureBindGroup` (@group(2) com textura RGBA 1x1 branca via `gpu.createTextureFromData`).
+        // Uniform global de câmera e luzes (@group(0) @binding(0)).
+        this.sceneUniformBuffer = this.gpu.createUniformBuffer(this.sceneUniformData);
+        this.sceneBindGroup = this.gpu.createUniformBindGroup(this.program, this.sceneUniformBuffer, 0, 0);
+
+        // Textura branca 1x1 de fallback (@group(2)) para objetos de cor sólida (mesa e Bunny).
+        const fallbackTexture = this.gpu.createTextureFromData(
+            new Uint8Array([255, 255, 255, 255]),
+            { size: [1, 1], format: 'rgba8unorm' },
+        );
+        const fallbackSampler = this.gpu.createSampler({
+            addressModeU: 'repeat',
+            addressModeV: 'repeat',
+            magFilter: 'linear',
+            minFilter: 'linear',
+        });
+        this.defaultTextureBindGroup = this.gpu.createBindGroup(this.program, [
+            { binding: 0, resource: fallbackSampler },
+            { binding: 1, resource: fallbackTexture.createView() },
+        ], 2);
 
         // Carrega os 3 objetos da cena uma única vez na inicialização:
         const descriptors = await Promise.all([
@@ -136,10 +154,25 @@ export class Scene {
         const objectUniformData = new Float32Array(OBJECT_UNIFORM_FLOATS);
         packObjectUniforms(objectUniformData, modelMatrix, material);
 
-        // TODO (Integrante A): Criar `objectUniformBuffer`, `objectBindGroup` (@group(1))
-        // e resolver `textureBindGroup` (@group(2): usar `material.textureBindGroup`, ou montar
-        // a partir de `material.sampler` + `material.texture`, ou `this.defaultTextureBindGroup`).
-        throw new Error(`Not implemented (Integrante A): uploadSceneObject para "${name}" (shape=${Boolean(shape)}).`);
+        const objectUniformBuffer = this.gpu.createUniformBuffer(objectUniformData);
+        const objectBindGroup = this.gpu.createUniformBindGroup(this.program, objectUniformBuffer, 0, 1);
+
+        let textureBindGroup = this.defaultTextureBindGroup;
+        if (material.useTexture) {
+            textureBindGroup = material.textureBindGroup ?? this.gpu.createBindGroup(this.program, [
+                { binding: 0, resource: material.sampler },
+                { binding: 1, resource: material.texture.createView() },
+            ], 2);
+        }
+
+        return {
+            name,
+            shape,
+            objectUniformData,
+            objectUniformBuffer,
+            objectBindGroup,
+            textureBindGroup,
+        };
     }
 
     /**
@@ -166,7 +199,7 @@ export class Scene {
 class Main {
     async init() {
         this.gpu = await WebGPU.createCanvas('#glcanvas', 1024, 768, {
-            clearColor: { r: 0.08, g: 0.10, b: 0.14, a: 1.0 },
+            clearColor: { r: 0.20, g: 0.20, b: 0.20, a: 1.0 },
             depth: true,
             depthFormat: 'depth24plus',
         });
@@ -186,6 +219,8 @@ class Main {
 try {
     const app = new Main();
     await app.init();
+    // Exposto para inspeção/capturas programáticas de ângulos se desejado via DevTools.
+    window.__scene = app.scene;
     app.draw();
 } catch (error) {
     console.error(error);
