@@ -7,7 +7,6 @@
  */
 
 import {
-    createIdentityMat4,
     createScaleMat4,
     createTranslationMat4,
     multiplyMat4,
@@ -24,31 +23,68 @@ const DEFAULT_BUNNY_URL = new URL('../assets/models/bun_zipper.ply', import.meta
  * 2. Aplica escala uniforme para atingir `targetHeight` (cabendo com folga sobre o tampo de raio `1.4`);
  * 3. Translada verticalmente para apoiar a base exatamente em `tableTopY` (`y = 1.6`).
  *
- * @param {Float32Array} positions   - Coordenadas `[x, y, z, 1, ...]` dos vértices ativos.
- * @param {Uint32Array} [indices]    - Índices das faces (útil para ignorar vértices soltos de scan no `.ply`).
- * @param {number} [targetHeight=0.85]
+ * @param {Float32Array} positions   - Coordenadas `[x, y, z, 1, ...]` dos vértices.
+ * @param {Uint32Array} [indices]    - Índices das faces (usado para ignorar vértices isolados do scan).
+ * @param {number} [targetHeight=1.1]
  * @param {number} [tableTopY=SCENE_CONSTANTS.TABLE_TOP_Y]
  * @returns {Float32Array} Matriz `4x4` column-major.
  */
 export function createBunnyModelMatrix(
     positions,
     indices,
-    targetHeight = 0.85,
+    targetHeight = 1.1,
     tableTopY = SCENE_CONSTANTS.TABLE_TOP_Y,
 ) {
-    // TODO (Integrante B):
-    // 1. Calcular bounding box `[minX..maxX, minY..maxY, minZ..maxZ]` considerando os vértices
-    //    referenciados por `indices` (pois `bun_zipper.ply` pode conter vértices não-referenciados).
-    // 2. Compor `translateToTableTop * uniformScale * alignBaseAndCenterXZ` usando `lib/utils.js`.
-    void positions;
-    void indices;
-    void targetHeight;
-    void tableTopY;
-    void createIdentityMat4;
-    void createScaleMat4;
-    void createTranslationMat4;
-    void multiplyMat4;
-    throw new Error('Not implemented (Integrante B): createBunnyModelMatrix');
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+
+    if (indices && indices.length > 0) {
+        for (let i = 0; i < indices.length; i++) {
+            const base = indices[i] * 4;
+            const x = positions[base];
+            const y = positions[base + 1];
+            const z = positions[base + 2];
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (z < minZ) minZ = z;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+            if (z > maxZ) maxZ = z;
+        }
+    } else {
+        for (let base = 0; base < positions.length; base += 4) {
+            const x = positions[base];
+            const y = positions[base + 1];
+            const z = positions[base + 2];
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (z < minZ) minZ = z;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+            if (z > maxZ) maxZ = z;
+        }
+    }
+
+    const centerX = (minX + maxX) * 0.5;
+    const centerZ = (minZ + maxZ) * 0.5;
+    const height = maxY - minY;
+    const scale = height > 0 ? targetHeight / height : 1.0;
+
+    // Ordem de aplicação (direita -> esquerda):
+    // 1. Alinha base em y=0 e centraliza em X/Z;
+    // 2. Escala uniformemente para `targetHeight`;
+    // 3. Translada para apoiar sobre o tampo da mesa em `y = tableTopY`.
+    const alignBaseAndCenter = createTranslationMat4(-centerX, -minY, -centerZ);
+    const uniformScale = createScaleMat4(scale, scale, scale);
+    const liftToTableTop = createTranslationMat4(0.0, tableTopY, 0.0);
+
+    let model = multiplyMat4(uniformScale, alignBaseAndCenter);
+    model = multiplyMat4(liftToTableTop, model);
+    return model;
 }
 
 /**
@@ -56,12 +92,12 @@ export function createBunnyModelMatrix(
  *
  * @param {Object} [options]
  * @param {URL|string} [options.url]          - URL do arquivo `.ply` (default: `assets/models/bun_zipper.ply`).
- * @param {number} [options.targetHeight]     - Altura desejada no espaço do mundo (default: `0.85`).
+ * @param {number} [options.targetHeight]     - Altura desejada no espaço do mundo (default: `1.1`).
  * @returns {Promise<import('../contracts.js').SceneObjectDescriptor>}
  */
 export async function createBunnyObject(options = {}) {
     const url = options.url ?? DEFAULT_BUNNY_URL;
-    const targetHeight = options.targetHeight ?? 0.85;
+    const targetHeight = options.targetHeight ?? 1.1;
 
     const rawPly = await loadPly(url);
     const halfEdgeMesh = new HalfEdgeMesh();
@@ -75,12 +111,12 @@ export async function createBunnyObject(options = {}) {
         geometry,
         modelMatrix,
         material: {
-            // Cor sólida clara (marfim/creme suave) com brilho especular discreto
-            baseColor: [0.93, 0.90, 0.84, 1.0],
-            ka: 0.25,
-            kd: 0.80,
-            ks: 0.18,
-            shininess: 32.0,
+            // Cor sólida clara (marfim/creme suave, coerente com bunny.png) e especular discreto
+            baseColor: [0.97, 0.93, 0.85, 1.0],
+            ka: 0.45,
+            kd: 0.85,
+            ks: 0.16,
+            shininess: 28.0,
             useTexture: false,
             texture: null,
             sampler: null,
