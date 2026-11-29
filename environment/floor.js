@@ -1,6 +1,5 @@
 /**
  * @file environment/floor.js
- * @owner Integrante C (Marching Cubes & Chão Texturizado)
  * @description Geração da malha triangular plana do chão apoiada em `y = 0` com coordenadas UV
  * configuradas para repetição e carregamento/binding da textura difusa `Tiles074` (`1K-JPG`, ambientCG).
  */

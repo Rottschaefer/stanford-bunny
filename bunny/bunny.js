@@ -1,6 +1,5 @@
 /**
  * @file bunny/bunny.js
- * @owner Integrante B (Stanford Bunny & Half-Edge)
  * @description Orquestra o carregamento de `bun_zipper.ply`, construção da `HalfEdgeMesh`,
  * cálculo da bounding box para apoiar e centralizar o Bunny sobre o tampo plano da mesa
  * (`y = 1.6`) e montagem do `SceneObjectDescriptor` com material claro e especular discreto.

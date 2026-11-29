@@ -1,6 +1,5 @@
 /**
  * @file core/camera.js
- * @owner Integrante A (Pipeline, Câmera & Iluminação)
  * @description Câmera perspectiva em coordenadas esféricas permanentemente orientada para o
  * centro da cena (`target`), com distância radial controlada pela roda do mouse (`wheel`)
  * e suporte auxiliar a rotação orbital para inspeção sob múltiplos ângulos.

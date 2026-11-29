@@ -1,6 +1,5 @@
 /**
  * @file bunny/ply-loader.js
- * @owner Integrante B (Stanford Bunny & Half-Edge)
  * @description Parser e loader assíncrono para arquivos ASCII `.ply` (especialmente `bun_zipper.ply`),
  * extraindo coordenadas homogêneas dos vértices e conectividade triangular zero-based.
  */

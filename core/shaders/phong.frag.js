@@ -1,6 +1,5 @@
 /**
  * @file core/shaders/phong.frag.js
- * @owner Integrante A (Pipeline, Câmera & Iluminação)
  * @description Fragment shader WGSL para o modelo de iluminação de Phong por fragmento
  * (ambiente + difusa + especular) com duas fontes de luz pontuais fixas no mundo e
  * amostragem opcional de textura 2D como cor difusa (para o chão Tiles074).

@@ -1,6 +1,5 @@
 /**
  * @file core/shaders/phong.vert.js
- * @owner Integrante A (Pipeline, Câmera & Iluminação)
  * @description Vertex shader WGSL unificado: transforma vértices por `P * V * M`,
  * calcula posição no espaço do mundo, transforma normais por `(M^-1)^T` e repassa UVs.
  */

@@ -1,6 +1,5 @@
 /**
  * @file environment/marching-cubes-tables.js
- * @owner Integrante C (Marching Cubes & Chão Texturizado)
  * @description Indexação de vértices/arestas da célula cúbica e tabelas topológicas canônicas
  * de Lorensen & Cline / Paul Bourke (`EDGE_TABLE[256]` e `TRI_TABLE[256][16]`) para o Marching Cubes 3D.
  */

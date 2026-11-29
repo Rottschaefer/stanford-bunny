@@ -1,9 +1,8 @@
 /**
  * @file main.js
- * @owner Integrante A (Pipeline, Câmera & Iluminação)
  * @description Orquestração principal WebGPU: inicializa o canvas com depth buffer,
- * compila o pipeline unificado de Phong (WGSL), carrega uma única vez os objetos dos
- * Integrantes B e C validando `SceneObjectDescriptor` e executa o loop de renderização.
+ * compila o pipeline unificado de Phong (WGSL), carrega uma única vez os objetos da cena
+ * validando `SceneObjectDescriptor` e executa o loop de renderização.
  */
 
 import WebGPU from './lib/webgpu.js';
@@ -67,7 +66,7 @@ export class Scene {
      * @returns {Promise<void>}
      */
     async init() {
-        // Layout canônico de Vertex Buffers definido em /AGENTS.md (Seção 3.4):
+        // Layout de Vertex Buffers do pipeline:
         //   slot 0 -> @location(0) position : float32x4 (stride 16)
         //   slot 1 -> @location(1) normal   : float32x4 (stride 16)
         //   slot 2 -> @location(2) uv       : float32x2 (stride 8)

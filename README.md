@@ -43,7 +43,13 @@ Seguindo a convenção do repositório `mlage/curso-cg` (sem bundlers ou Node.js
 
 ---
 
-## 3. Arquitetura, Material de Referência e Divisão da Equipe
+## 3. Estrutura do Projeto e Material de Referência
 
-- **Arquitetura e Contratos:** consulte [`AGENTS.md`](./AGENTS.md) para regras WebGPU/WGSL, contratos entre módulos (`GeometryData`, `MaterialDescriptor`, `SceneObjectDescriptor`), divisão sem conflitos de Git entre **Integrante A**, **Integrante B** e **Integrante C**, e checklist de entrega.
+- **Organização dos Módulos:**
+  - `main.html`, `main.css`, `main.js`, `contracts.js`: ponto de entrada, pipeline WebGPU principal, loop de renderização e contratos compartilhados.
+  - `core/`: câmera orbital (`camera.js`), iluminação e uniform buffers (`lighting.js`) e shaders WGSL (`shaders/phong.vert.js`, `shaders/phong.frag.js`).
+  - `bunny/`: leitor de arquivos `.ply` (`ply-loader.js`), estrutura *Half-Edge* (`half-edge.js`) e composição do modelo (`bunny.js`).
+  - `environment/`: algoritmo *Marching Cubes* (`marching-cubes.js`, `marching-cubes-tables.js`), mesa implícita (`implicit-table.js`) e chão texturizado (`floor.js`).
+  - `lib/`: utilitários base da disciplina (`webgpu.js`, `utils.js`).
+  - `relatorio/`: relatório técnico em LaTeX/PDF e capturas da cena.
 - **Material do Curso (Consulta):** os códigos originais das aulas (`03` a `13d`) do prof. Marcos Lage estão preservados na subpasta [`material-curso/`](./material-curso/) para referência.

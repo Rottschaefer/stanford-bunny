@@ -1,6 +1,5 @@
 /**
  * @file bunny/half-edge.js
- * @owner Integrante B (Stanford Bunny & Half-Edge)
  * @description Implementação própria da estrutura de dados Half-Edge (`Vertex`, `HalfEdge`, `Face`,
  * `HalfEdgeMesh`) com cálculo de normais por vértice percorrendo efetivamente as faces incidentes
  * a cada vértice e tratando corretamente arestas de bordo (`opposite === null`, como nas 5 aberturas

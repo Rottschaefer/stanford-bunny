@@ -1,6 +1,5 @@
 /**
  * @file environment/implicit-table.js
- * @owner Integrante C (Marching Cubes & Chão Texturizado)
  * @description Define a função implícita `F(x, y, z)` da mesa hiperboloide truncada,
  * parâmetros de domínio e resolução documentada da grade regular, gerando o
  * `SceneObjectDescriptor` azul sólido com brilho especular discreto.

@@ -1,6 +1,5 @@
 /**
  * @file environment/marching-cubes.js
- * @owner Integrante C (Marching Cubes & Chão Texturizado)
  * @description Implementação do zero do algoritmo Marching Cubes 3D em grade regular com
  * interpolação linear nas arestas e cálculo de normais (executado uma única vez na inicialização).
  */

@@ -1,6 +1,5 @@
 /**
  * @file core/lighting.js
- * @owner Integrante A (Pipeline, Câmera & Iluminação)
  * @description Define as duas fontes de luz pontuais fixas no espaço do mundo e empacota os
  * Uniform Buffers (`SceneUniforms` e `ObjectUniforms`) respeitando o alinhamento de 16 bytes do WGSL.
  */
@@ -38,7 +37,7 @@ export function createDefaultSceneLighting() {
 /**
  * Empacota `SceneUniforms` (`Float32Array(64)` = 256 bytes) para `@group(0) @binding(0)`.
  *
- * Layout exato (ver /AGENTS.md Seção 3.4):
+ * Layout do uniform buffer (alinhamento de 16 bytes):
  * - `[0..15]`  : `view` (`mat4x4f`)
  * - `[16..31]` : `projection` (`mat4x4f`)
  * - `[32..35]` : `cameraPosition` (`vec4f`: `eye.x, eye.y, eye.z, 1.0`)
@@ -83,7 +82,7 @@ export function packSceneUniforms(target, view, projection, eyePosition, lightin
  * Empacota `ObjectUniforms` (`Float32Array(44)` = 176 bytes) para `@group(1) @binding(0)`.
  * Calcula a matriz normal `(M^-1)^T` usando `createNormalMat4(modelMatrix)` de `lib/utils.js`.
  *
- * Layout exato (ver /AGENTS.md Seção 3.4):
+ * Layout do uniform buffer (alinhamento de 16 bytes):
  * - `[0..15]`  : `model` (`mat4x4f`)
  * - `[16..31]` : `normalMatrix` (`mat4x4f` = `(M^-1)^T`)
  * - `[32..35]` : `baseColor` (`vec4f`)

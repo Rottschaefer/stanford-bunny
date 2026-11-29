@@ -1,9 +1,7 @@
 /**
  * @file contracts.js
  * @description Definições de tipos JSDoc compartilhados e validador em tempo de execução
- * para garantir consistência estrita entre os módulos dos Integrantes A, B e C.
- *
- * Consulte /AGENTS.md na raiz do repositório antes de alterar qualquer assinatura.
+ * para garantir consistência entre os módulos da cena.
  */
 
 /**
@@ -33,7 +31,7 @@
  */
 
 /**
- * Objeto completo da cena retornado pelas fábricas dos Integrantes B e C e consumido pelo Integrante A.
+ * Objeto completo da cena retornado pelas fábricas de geometria e consumido por `main.js`.
  *
  * @typedef {Object} SceneObjectDescriptor
  * @property {string} name                 - Nome identificador ('floor' | 'table' | 'bunny').
