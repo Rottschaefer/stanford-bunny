@@ -33,8 +33,8 @@ Antes de executar o projeto, baixe e posicione os dois recursos externos exatame
 
 Seguindo a convenção do repositório `mlage/curso-cg` (sem bundlers ou Node.js):
 
-1. Abra a **pasta raiz do repositório (`curso-cg/`)** no [Visual Studio Code](https://code.visualstudio.com/) com a extensão [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer) instalada.
-2. Clique com o botão direito sobre `main.html` e selecione **"Open with Live Server"** (ou acesse `http://127.0.0.1:5500/main.html`).
+1. Abra a **pasta raiz do projeto** no [Visual Studio Code](https://code.visualstudio.com/) com a extensão [Live Server](https://marketplace.visualstudio.com/items?itemName=ritwickdey.LiveServer) instalada.
+2. Clique com o botão direito sobre `main.html` e selecione **"Open with Live Server"** (ou acesse `http://127.0.0.1:5501/main.html`).
 3. Utilize um navegador compatível com **WebGPU** habilitado (Google Chrome 113+ / Chromium / Microsoft Edge).
 
 ### Controles Interativos
